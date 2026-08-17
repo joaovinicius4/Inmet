@@ -25,16 +25,13 @@ def baixar_csv_estacao(driver, codigo_estacao, pasta_destino="dados_inmet"):
 
     wait = WebDriverWait(driver, 20)
 
-    # Espera o botão "Baixar CSV" aparecer (a tabela precisa carregar/processar primeiro)
     botao = wait.until(
         EC.presence_of_element_located((By.XPATH, "//a[contains(text(), 'Baixar CSV')]"))
     )
 
-    # Pega o href do blob (algo como blob:https://tempo.inmet.gov.br/xxxx-xxxx)
     blob_url = botao.get_attribute("href")
     print("Blob encontrado:", blob_url)
 
-    # Usa JavaScript, dentro do próprio navegador, pra ler o blob e converter em base64
     conteudo_base64 = driver.execute_async_script("""
         var url = arguments[0];
         var callback = arguments[1];
@@ -55,7 +52,6 @@ def baixar_csv_estacao(driver, codigo_estacao, pasta_destino="dados_inmet"):
     if conteudo_base64.startswith("ERRO"):
         raise Exception(f"Falha ao ler o blob: {conteudo_base64}")
 
-    # Remove o prefixo "data:text/csv;base64," antes de decodificar
     cabecalho, dados_b64 = conteudo_base64.split(",", 1)
     dados_binarios = base64.b64decode(dados_b64)
 
@@ -77,3 +73,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
