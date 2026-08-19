@@ -5,3 +5,4 @@ dados_inmet_clima
 __pycache__
 dados_inmet_clima_api
 precipitacao.py
+dados_sar
