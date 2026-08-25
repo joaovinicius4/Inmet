@@ -8,6 +8,11 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
+ESTADO = "Minas Gerais"
+RESERVATORIO = "BICO DA PEDRA (MG)"
+DATA_INICIAL = "01/01/2024"
+DATA_FINAL = datetime.now().strftime("%d/%m/%Y")
+
 download_dir = os.path.join(os.getcwd(), "dados_sar")
 os.makedirs(download_dir, exist_ok=True)
 options = webdriver.ChromeOptions()
@@ -29,7 +34,7 @@ try:
         )
     )
     select_estado = Select(select_element)
-    select_estado.select_by_visible_text("Pernambuco")
+    select_estado.select_by_visible_text(ESTADO)
     select_elem = WebDriverWait(driver, 10).until(
         EC.presence_of_element_located(
             (By.ID, "dropDownListReservatorios")
@@ -37,7 +42,7 @@ try:
     )
     select_reservatorio = Select(select_elem)
     select_reservatorio.select_by_visible_text(
-        "ABÓBORAS (PE)"
+        RESERVATORIO
     )
     data_inicial_elem = WebDriverWait(driver, 10).until(
         EC.element_to_be_clickable(
@@ -45,15 +50,14 @@ try:
         )
     )
     data_inicial_elem.clear()
-    data_inicial_elem.send_keys("01/01/2024")
-    data_hoje = datetime.now().strftime("%d/%m/%Y")
+    data_inicial_elem.send_keys(DATA_INICIAL)
     data_final_elem = WebDriverWait(driver, 10).until(
         EC.element_to_be_clickable(
             (By.ID, "dataFinal")
         )
     )
     data_final_elem.clear()
-    data_final_elem.send_keys(data_hoje)
+    data_final_elem.send_keys(DATA_FINAL)
 
     botao_buscar = WebDriverWait(driver, 10).until(
         EC.presence_of_element_located(
@@ -105,14 +109,10 @@ try:
         time.sleep(1)
 
     if not arquivo_mais_recente:
-        print(
-            "\n[AVISO] Nenhum arquivo .xls encontrado."
-        )
+        print( "\n[AVISO] Nenhum arquivo .xls encontrado.")
     else:
         print(
-            f"\n[SUCESSO] Arquivo baixado:\n"
-            f"{arquivo_mais_recente}"
-        )
+            f"\n[SUCESSO] Arquivo baixado:\n" f"{arquivo_mais_recente}")
         try:
             tabelas = pd.read_html(
                 arquivo_mais_recente,
@@ -120,9 +120,7 @@ try:
                 thousands=None
             )
             print(
-                f"\n[INFO] Tabelas encontradas: "
-                f"{len(tabelas)}"
-            )
+                f"\n[INFO] Tabelas encontradas: " f"{len(tabelas)}")
 
             if not tabelas:
 
@@ -132,9 +130,7 @@ try:
 
             df = tabelas[0]
 
-            print(
-                "\n[SUCESSO] Tabela lida!"
-            )
+            print("\n[SUCESSO] Tabela lida!")
 
             colunas_texto = [
                 "Estado",
@@ -183,30 +179,16 @@ try:
                 decimal=","
             )
 
-            print(
-                "[SUCESSO] CSV criado!"
-            )
-            print(
-                f"[ARQUIVO] {caminho_csv}"
-            )
-            print(
-                f"[LINHAS] {len(df)}"
-            )
-            print(
-                f"[COLUNAS] {len(df.columns)}"
-            )
-            print(
-                "\nPrimeiras linhas:"
-            )
+            print("[SUCESSO] CSV criado!")
+            print( f"[ARQUIVO] {caminho_csv}")
+            print(f"[LINHAS] {len(df)}")
+            print(f"[COLUNAS] {len(df.columns)}")
+            print("\nPrimeiras linhas:")
             print(df.head())
 
         except Exception as e:
-            print(
-                "\n[ERRO AO CONVERTER]:"
-            )
-            print(
-                f"{type(e).__name__}: {e}"
-            )
+            print("\n[ERRO AO CONVERTER]:")
+            print(f"{type(e).__name__}: {e}")
 
 finally:
     time.sleep(2)
