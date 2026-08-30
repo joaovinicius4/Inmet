@@ -10,7 +10,6 @@ from sklearn.linear_model import LinearRegression
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-
 ARQUIVO_PADRAO = Path("dados_sar/dados_convertidos.csv")
 JANELA_DIAS_PADRAO = 60
 COLUNA_DATA = "Data da Medição"
@@ -60,13 +59,10 @@ def carregar_dados(caminho):
         raise ValueError(
             "Colunas ausentes no CSV: " + ", ".join(sorted(ausentes))
         )
-
-    df[COLUNA_DATA] = pd.to_datetime(
-        df[COLUNA_DATA], dayfirst=True, errors="coerce"
-    )
+    
+    df[COLUNA_DATA] = pd.to_datetime( df[COLUNA_DATA], dayfirst=True, errors="coerce")
     for coluna in (COLUNA_COTA, COLUNA_VOLUME):
         df[coluna] = pd.to_numeric(df[coluna], errors="coerce")
-
     df = (
         df.dropna(subset=[COLUNA_DATA, COLUNA_COTA, COLUNA_VOLUME])
         .sort_values(COLUNA_DATA)
@@ -84,9 +80,7 @@ def selecionar_janela(df, janela_dias):
     janela = df.loc[df[COLUNA_DATA] >= data_inicial].copy()
 
     if len(janela) < 10:
-        raise ValueError(
-            "Há menos de 10 medições válidas na janela escolhida."
-        )
+        raise ValueError("Há menos de 10 medições válidas na janela escolhida.")
     if janela[COLUNA_COTA].nunique() < 2:
         raise ValueError("É necessário haver pelo menos duas cotas distintas.")
     return janela
@@ -99,18 +93,14 @@ def ajustar_modelo(df):
     resultado = df[
         [COLUNA_DATA, "Estado", "Nome", COLUNA_COTA, COLUNA_VOLUME]
     ].copy()
-    resultado["Volume estimado OLS (hm³)"] = modelo.predict(
-        df[[COLUNA_COTA]]
-    )
+    resultado["Volume estimado OLS (hm³)"] = modelo.predict(df[[COLUNA_COTA]])
     resultado[COLUNA_DATA] = resultado[COLUNA_DATA].dt.strftime("%d/%m/%Y")
     return modelo, resultado
-
 
 def nome_seguro(texto):
     texto = unicodedata.normalize("NFKD", str(texto))
     texto = texto.encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "_", texto.lower()).strip("_")
-
 
 def salvar_grafico(df, modelo, reservatorio, estado, caminho):
     ordenado = df.sort_values(COLUNA_COTA)
@@ -133,7 +123,6 @@ def salvar_grafico(df, modelo, reservatorio, estado, caminho):
     figura.savefig(caminho, dpi=160, bbox_inches="tight")
     plt.close(figura)
 
-
 def executar(caminho, janela_dias, cota=None):
     validar_argumentos(janela_dias)
     df = carregar_dados(caminho)
@@ -149,9 +138,7 @@ def executar(caminho, janela_dias, cota=None):
         saida, index=False, sep=";", decimal=",",
         encoding="utf-8-sig", float_format="%.4f",
     )
-    salvar_grafico(
-        janela, modelo, reservatorio, estado, grafico
-    )
+    salvar_grafico(janela, modelo, reservatorio, estado, grafico)
 
     coeficiente = float(modelo.coef_[0])
     intercepto = float(modelo.intercept_)
