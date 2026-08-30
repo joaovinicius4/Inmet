@@ -26,6 +26,36 @@ prefs = {
 options.add_experimental_option("prefs", prefs)
 driver = webdriver.Chrome(options=options)
 
+
+def aguardar_download_novo(download_dir, arquivos_antes, timeout=60):
+    """Retorna apenas o .xls criado ou alterado pela exportacao atual."""
+    limite = time.monotonic() + timeout
+    while time.monotonic() < limite:
+        arquivos_atuais = glob.glob(os.path.join(download_dir, "*.xls"))
+        candidatos = [
+            arquivo
+            for arquivo in arquivos_atuais
+            if arquivo not in arquivos_antes
+            or os.path.getmtime(arquivo) > arquivos_antes[arquivo]
+        ]
+
+        if candidatos:
+            candidato = max(candidatos, key=os.path.getmtime)
+            tamanho_inicial = os.path.getsize(candidato)
+            time.sleep(1)
+
+            if (
+                os.path.exists(candidato)
+                and os.path.getsize(candidato) == tamanho_inicial
+                and not glob.glob(os.path.join(download_dir, "*.crdownload"))
+            ):
+                return candidato
+
+        time.sleep(1)
+
+    return None
+
+
 try:
     driver.get("https://www.ana.gov.br/sar0/Medicao")
     select_element = WebDriverWait(driver, 10).until(
@@ -88,39 +118,29 @@ try:
             )
         )
     )
+    arquivos_antes = {
+        arquivo: os.path.getmtime(arquivo)
+        for arquivo in glob.glob(os.path.join(download_dir, "*.xls"))
+    }
     opcao_excel.click()
 
     print("\n[INFO] Aguardando download...")
-    arquivo_mais_recente = None
-    for _ in range(30):
-        arquivos = glob.glob(
-            os.path.join(download_dir, "*.xls")
-        )
-        arquivos_baixando = glob.glob(
-            os.path.join(download_dir, "*.crdownload")
-        )
-        if arquivos and not arquivos_baixando:
-
-            arquivo_mais_recente = max(
-                arquivos,
-                key=os.path.getctime
-            )
-            break
-        time.sleep(1)
+    arquivo_mais_recente = aguardar_download_novo(
+        download_dir,
+        arquivos_antes,
+    )
 
     if not arquivo_mais_recente:
-        print( "\n[AVISO] Nenhum arquivo .xls encontrado.")
+        print("\n[AVISO] Nenhum novo arquivo .xls foi baixado.")
     else:
-        print(
-            f"\n[SUCESSO] Arquivo baixado:\n" f"{arquivo_mais_recente}")
+        print(f"\n[SUCESSO] Arquivo baixado:\n" f"{arquivo_mais_recente}")
         try:
             tabelas = pd.read_html(
                 arquivo_mais_recente,
                 decimal=",",
                 thousands=None
             )
-            print(
-                f"\n[INFO] Tabelas encontradas: " f"{len(tabelas)}")
+            print( f"\n[INFO] Tabelas encontradas: " f"{len(tabelas)}")
 
             if not tabelas:
 

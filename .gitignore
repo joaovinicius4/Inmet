@@ -6,3 +6,4 @@ __pycache__
 dados_inmet_clima_api
 precipitacao.py
 dados_sar
+.venv
