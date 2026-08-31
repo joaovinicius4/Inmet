@@ -2,3 +2,5 @@ pandas
 selenium
 scikit-learn
 matplotlib
+streamlit
+plotly

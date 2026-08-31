@@ -28,6 +28,16 @@ python -m pip install requests beautifulsoup4 lxml
 
 Execute os comandos na raiz do projeto.
 
+### Dashboard BI
+
+Depois de gerar o CSV do SAR/ANA, inicie o painel interativo:
+
+```bash
+streamlit run app.py
+```
+
+O dashboard abre `dados_sar/dados_convertidos.csv` automaticamente. Também permite enviar outro CSV no menu lateral, filtrar por estado, reservatório e período, acompanhar a evolução de volume e cota, comparar reservatórios e baixar o recorte filtrado.
+
 ### 1. Baixar arquivos históricos do INMET
 
 ```bash
