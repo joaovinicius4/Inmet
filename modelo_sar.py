@@ -6,12 +6,13 @@ from pathlib import Path
 import matplotlib
 import pandas as pd
 from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ARQUIVO_PADRAO = Path("dados_sar/dados_convertidos.csv")
-JANELA_DIAS_PADRAO = 60
+DATA_INICIAL_MODELO = pd.Timestamp("2024-01-01")
 COLUNA_DATA = "Data da Medição"
 COLUNA_COTA = "Cota (m)"
 COLUNA_VOLUME = "Volume Útil (hm³)"
@@ -29,19 +30,10 @@ def criar_argumentos():
         help=f"CSV produzido pelo SAR/ANA (padrão: {ARQUIVO_PADRAO})",
     )
     parser.add_argument(
-        "--janela", type=int, default=JANELA_DIAS_PADRAO,
-        help="Quantidade de dias recentes usada no ajuste (padrão: 60)",
-    )
-    parser.add_argument(
         "--cota", type=float,
         help="Cota opcional, em metros, para estimar o volume útil.",
     )
     return parser.parse_args()
-
-
-def validar_argumentos(janela):
-    if janela < 14:
-        raise ValueError("A janela deve ter pelo menos 14 dias.")
 
 
 def carregar_dados(caminho):
@@ -74,16 +66,14 @@ def carregar_dados(caminho):
     return df
 
 
-def selecionar_janela(df, janela_dias):
-    data_final = df[COLUNA_DATA].max()
-    data_inicial = data_final - pd.DateOffset(days=int(janela_dias) - 1)
-    janela = df.loc[df[COLUNA_DATA] >= data_inicial].copy()
+def selecionar_historico(df):
+    historico = df.loc[df[COLUNA_DATA] >= DATA_INICIAL_MODELO].copy()
 
-    if len(janela) < 10:
-        raise ValueError("Há menos de 10 medições válidas na janela escolhida.")
-    if janela[COLUNA_COTA].nunique() < 2:
+    if len(historico) < 10:
+        raise ValueError("Há menos de 10 medições válidas desde 01/01/2024.")
+    if historico[COLUNA_COTA].nunique() < 2:
         raise ValueError("É necessário haver pelo menos duas cotas distintas.")
-    return janela
+    return historico
 
 
 def ajustar_modelo(df):
@@ -102,13 +92,13 @@ def nome_seguro(texto):
     texto = texto.encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "_", texto.lower()).strip("_")
 
-def salvar_grafico(df, modelo, reservatorio, estado, caminho):
+def salvar_grafico(df, modelo, r2, mae, reservatorio, estado, caminho):
     ordenado = df.sort_values(COLUNA_COTA)
     ajuste = modelo.predict(ordenado[[COLUNA_COTA]])
     figura, eixo = plt.subplots(figsize=(10, 6))
     eixo.scatter(
         df[COLUNA_COTA], df[COLUNA_VOLUME], color="#1565c0",
-        s=30, label="Volume observado", zorder=3,
+        s=2, label="Volume observado", zorder=3,
     )
     eixo.plot(
         ordenado[COLUNA_COTA], ajuste, color="#ef6c00",
@@ -119,18 +109,28 @@ def salvar_grafico(df, modelo, reservatorio, estado, caminho):
     eixo.set_ylabel("Volume útil (hm³)")
     eixo.grid(alpha=0.25)
     eixo.legend()
+    eixo.text(
+        0.02,
+        0.04,
+        f"R² = {r2:.6f} | MAE = {mae:.4f} hm³",
+        transform=eixo.transAxes,
+        fontsize=10,
+        bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"},
+    )
     figura.tight_layout()
     figura.savefig(caminho, dpi=160, bbox_inches="tight")
     plt.close(figura)
 
-def executar(caminho, janela_dias, cota=None):
-    validar_argumentos(janela_dias)
+def executar(caminho, cota=None):
     df = carregar_dados(caminho)
-    janela = selecionar_janela(df, janela_dias)
-    modelo, resultado = ajustar_modelo(janela)
+    historico = selecionar_historico(df)
+    modelo, resultado = ajustar_modelo(historico)
+    volumes_estimados = modelo.predict(historico[[COLUNA_COTA]])
+    r2 = modelo.score(historico[[COLUNA_COTA]], historico[COLUNA_VOLUME])
+    mae = mean_absolute_error(historico[COLUNA_VOLUME], volumes_estimados)
 
-    estado = str(janela["Estado"].iloc[-1]).strip()
-    reservatorio = str(janela["Nome"].iloc[-1]).strip()
+    estado = str(historico["Estado"].iloc[-1]).strip()
+    reservatorio = str(historico["Nome"].iloc[-1]).strip()
     identificador = nome_seguro(reservatorio)
     saida = caminho.parent / f"ajuste_cota_volume_{identificador}.csv"
     grafico = caminho.parent / f"grafico_cota_volume_{identificador}.png"
@@ -138,21 +138,21 @@ def executar(caminho, janela_dias, cota=None):
         saida, index=False, sep=";", decimal=",",
         encoding="utf-8-sig", float_format="%.4f",
     )
-    salvar_grafico(janela, modelo, reservatorio, estado, grafico)
+    salvar_grafico(historico, modelo, r2, mae, reservatorio, estado, grafico)
 
     coeficiente = float(modelo.coef_[0])
     intercepto = float(modelo.intercept_)
-    cota_media = float(janela[COLUNA_COTA].mean())
-    volume_medio = float(janela[COLUNA_VOLUME].mean())
-    cota_minima = float(janela[COLUNA_COTA].min())
-    cota_maxima = float(janela[COLUNA_COTA].max())
+    cota_media = float(historico[COLUNA_COTA].mean())
+    volume_medio = float(historico[COLUNA_VOLUME].mean())
+    cota_minima = float(historico[COLUNA_COTA].min())
+    cota_maxima = float(historico[COLUNA_COTA].max())
 
     print(f"\nReservatório: {reservatorio} - {estado}")
     print(
-        "Janela utilizada: "
-        f"{janela[COLUNA_DATA].min():%d/%m/%Y} a "
-        f"{janela[COLUNA_DATA].max():%d/%m/%Y} "
-        f"({len(janela)} medições)"
+        "Histórico utilizado: "
+        f"{historico[COLUNA_DATA].min():%d/%m/%Y} a "
+        f"{historico[COLUNA_DATA].max():%d/%m/%Y} "
+        f"({len(historico)} medições)"
     )
     print(
         "Intervalo de cotas observado: "
@@ -169,6 +169,8 @@ def executar(caminho, janela_dias, cota=None):
         f"{volume_medio:.6f} + {coeficiente:.6f} "
         f"× (Cota - {cota_media:.6f})"
     )
+    print(f"\nCoeficiente de determinação (R²): {r2:.6f}")
+    print(f"Erro absoluto médio (MAE): {mae:.4f} hm³")
 
     if cota is not None:
         entrada = pd.DataFrame({COLUNA_COTA: [cota]})
@@ -186,4 +188,4 @@ def executar(caminho, janela_dias, cota=None):
 
 if __name__ == "__main__":
     args = criar_argumentos()
-    executar(args.arquivo, args.janela, args.cota)
+    executar(args.arquivo, args.cota)
